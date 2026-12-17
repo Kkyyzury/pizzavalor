@@ -1,0 +1,178 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Custo da pizza</title>
+<meta name="claude:search" content="Calculadora de custo de ingredientes por pizza. Informe o preço por kg de cada produto, a página calcula o preço por grama, e ao digitar as gramas usadas mostra o valor gasto e o total da pizza. Serve para pizzaria, ficha técnica e precificação.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: tabela de ingredientes (cada linha: produto, R$/kg, R$/g, gramas, custo) com barra de total no fim. */
+:root {
+  --bg: #f2f3f0;
+  --surface: #ffffff;
+  --line: #d9dcd5;
+  --fg: #1d211c;
+  --muted: #666d61;
+  --tomato: #c8321f;
+  --tomato-fg: #ffffff;
+  --basil: #2f6b3a;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131512; --surface: #1c1f1b; --line: #343830; --fg: #eef0ea; --muted: #9ba296;
+    --tomato: #ff6a50; --tomato-fg: #1a0a06; --basil: #7fd08c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131512; --surface: #1c1f1b; --line: #343830; --fg: #eef0ea; --muted: #9ba296;
+  --tomato: #ff6a50; --tomato-fg: #1a0a06; --basil: #7fd08c; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.5; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 920px; margin: 0 auto; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.8rem, 5vw, 2.5rem); line-height: 1.1; margin: 0 0 6px; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0 0 24px; max-width: 62ch; }
+.formula { display: inline-block; font-variant-numeric: tabular-nums; color: var(--basil); font-weight: 500; }
+.head, .item {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 40px;
+  gap: 10px; align-items: center;
+}
+.head { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 0 8px; border-bottom: 2px solid var(--fg); }
+.item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.item .lbl { display: none; }
+input[type="text"] {
+  width: 100%; min-width: 0; height: 42px; padding: 0 10px; background: var(--surface); color: var(--fg);
+  border: 1px solid var(--line); font: 500 1rem var(--font-body); font-variant-numeric: tabular-nums;
+}
+input[type="text"]:focus-visible, button:focus-visible { outline: 2px solid var(--tomato); outline-offset: 1px; }
+.field { position: relative; min-width: 0; }
+.field .suf { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.85rem; pointer-events: none; }
+.field input { padding-right: 34px; }
+.calc { font-variant-numeric: tabular-nums; color: var(--muted); }
+.cost { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; text-align: right; }
+.del { width: 40px; height: 40px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
+.del:hover { color: var(--tomato); border-color: var(--tomato); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 24px; }
+.btn { min-height: 44px; padding: 0 18px; font: 600 0.95rem var(--font-body); cursor: pointer; border: 1px solid var(--tomato); background: transparent; color: var(--tomato); }
+.btn.primary { background: var(--tomato); color: var(--tomato-fg); }
+.btn:hover { filter: brightness(1.08); }
+.total { background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--tomato); padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: baseline; justify-content: space-between; }
+.total .big { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 7vw, 2.8rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--tomato); }
+.total .lbl { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.total .meta { display: flex; gap: 28px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: 0.85rem; margin-top: 12px; }
+.toast { min-height: 1.3em; font-size: 0.85rem; color: var(--basil); margin: 8px 0 0; }
+@media (max-width: 720px) {
+  .head { display: none; }
+  .item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 10px; padding: 14px 0; }
+  .item .name { grid-column: 1 / 3; }
+  .item .lbl { display: block; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .item .del { grid-column: 3; grid-row: 1; }
+  .item .cost { text-align: left; }
+}
+</style>
+
+<div class="wrap">
+  <h1>Custo da pizza</h1>
+  <p class="sub">Informe o preço do kg de cada produto. A calculadora divide por 1000 para achar o preço do grama (<span class="formula">R$/kg ÷ 1000 = R$/g</span>) e multiplica pelas gramas que vão na pizza.</p>
+
+  <div class="head" aria-hidden="true">
+    <div>Produto</div><div>Preço por kg</div><div>Preço por grama</div><div>Gramas usadas</div><div style="text-align:right">Valor gasto</div><div></div>
+  </div>
+  <div id="list"></div>
+
+  <div class="actions">
+    <button class="btn primary" id="add" type="button">Adicionar produto</button>
+    <button class="btn" id="copy" type="button">Copiar resumo</button>
+    <button class="btn" id="clear" type="button">Zerar gramas</button>
+  </div>
+
+  <div class="total" aria-live="polite">
+    <div><div class="lbl">Custo total da pizza</div><div class="big" id="total">R$ 0,00</div></div>
+    <div class="meta">
+      <div><div class="lbl">Peso total</div><div id="grams">0 g</div></div>
+      <div><div class="lbl">Produtos usados</div><div id="count">0</div></div>
+    </div>
+  </div>
+  <p class="toast" id="toast"></p>
+  <p class="note">Os 4 primeiros produtos vêm como exemplo: troque pelos seus ou apague. Há 50 linhas para preencher, e o botão Adicionar produto cria mais. Suas alterações ficam salvas neste navegador.</p>
+</div>
+
+<script>
+var KEY = "custo-pizza-v1";
+var rows = [
+  { n: "Mussarela", kg: "42,90", g: "200" },
+  { n: "Molho de tomate", kg: "12,50", g: "80" },
+  { n: "Calabresa", kg: "32,00", g: "100" },
+  { n: "Massa (farinha e fermento)", kg: "6,80", g: "250" }
+];
+try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.length) rows = saved; } catch (e) {}
+while (rows.length < 50) rows.push({ n: "", kg: "", g: "" });
+
+function num(s) { var v = parseFloat(String(s).replace(/\./g, function (m, i, str) { return str.indexOf(",") > -1 ? "" : m; }).replace(",", ".")); return isFinite(v) && v > 0 ? v : 0; }
+var brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+var perG = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 4, maximumFractionDigits: 4 });
+var gfmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+var list = document.getElementById("list");
+function build() {
+  list.innerHTML = rows.map(function (r, i) {
+    return '<div class="item" data-i="' + i + '">' +
+      '<div class="name"><span class="lbl">Produto</span><input type="text" id="n' + i + '" data-k="n" value="' + esc(r.n) + '" placeholder="Nome do produto" aria-label="Produto"></div>' +
+      '<div><span class="lbl">Preço por kg</span><div class="field"><input type="text" id="k' + i + '" data-k="kg" inputmode="decimal" value="' + esc(r.kg) + '" placeholder="0,00" aria-label="Preço por kg em reais"><span class="suf">R$</span></div></div>' +
+      '<div><span class="lbl">Preço por grama</span><div class="calc" data-pg></div></div>' +
+      '<div><span class="lbl">Gramas usadas</span><div class="field"><input type="text" id="g' + i + '" data-k="g" inputmode="decimal" value="' + esc(r.g) + '" placeholder="0" aria-label="Gramas usadas"><span class="suf">g</span></div></div>' +
+      '<div><span class="lbl">Valor gasto</span><div class="cost" data-cost></div></div>' +
+      '<button class="del" type="button" data-del="' + i + '" aria-label="Remover produto">×</button></div>';
+  }).join("");
+  calc();
+}
+function calc() {
+  var total = 0, grams = 0, used = 0;
+  var els = list.querySelectorAll(".item");
+  rows.forEach(function (r, i) {
+    var pg = num(r.kg) / 1000, g = num(r.g), c = pg * g;
+    els[i].querySelector("[data-pg]").textContent = pg ? perG.format(pg) + " /g" : "—";
+    els[i].querySelector("[data-cost]").textContent = brl.format(c);
+    total += c; grams += g; if (c > 0) used++;
+  });
+  document.getElementById("total").textContent = brl.format(total);
+  document.getElementById("grams").textContent = gfmt.format(grams) + " g";
+  document.getElementById("count").textContent = used;
+  try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) {}
+  return total;
+}
+list.addEventListener("input", function (e) {
+  var k = e.target.dataset.k; if (!k) return;
+  rows[+e.target.closest(".item").dataset.i][k] = e.target.value; calc();
+});
+list.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-del]"); if (!b) return;
+  rows.splice(+b.dataset.del, 1); build();
+});
+document.getElementById("add").addEventListener("click", function () {
+  rows.push({ n: "", kg: "", g: "" }); build();
+  document.getElementById("n" + (rows.length - 1)).focus();
+});
+document.getElementById("clear").addEventListener("click", function () {
+  rows.forEach(function (r) { r.g = ""; }); build();
+});
+var toast = document.getElementById("toast");
+document.getElementById("copy").addEventListener("click", function () {
+  var t = "Custo da pizza\n" + rows.filter(function (r) { return num(r.g) > 0 && num(r.kg) > 0; }).map(function (r) {
+    return (r.n || "Produto") + ": " + gfmt.format(num(r.g)) + " g = " + brl.format(num(r.kg) / 1000 * num(r.g));
+  }).join("\n") + "\nTOTAL: " + brl.format(calc());
+  var ok = function () { toast.textContent = "Resumo copiado."; };
+  var fail = function () { toast.textContent = "Não foi possível copiar."; };
+  try { navigator.clipboard.writeText(t).then(ok, fail); } catch (e) { fail(); }
+});
+build();
+</script>
+
+</body></html>
